@@ -1,76 +1,26 @@
 ---
 name: bump-release
-description: Bump version number, run tests, commit and push directly to main, and run make release. Use when asked to bump version, cut a release, publish a release, or /bump-release.
+description: Bumps the version, runs the tests, commits and pushes to the default branch, and publishes a GitHub release with make release. Use when asked to bump the version, cut or publish a release, or /bump-release.
 ---
 
-# Bump and Release
+# Bump and release
 
-Workflow for bumping the application version, committing directly to `main`, and publishing a new release via `make release`.
+`make bump-release` does the whole release through `scripts/bump-release.sh`. The user asking for a release is the go-ahead for its commit and push to the default branch.
 
-## Prerequisites
+1. **Pick the bump.** Patch unless the user names `minor`, `major` or a version.
+2. **Check the tools.** The script looks for `gox`, `github-release` and `GITHUB_TOKEN`, which is all `make release` needs; `make deps` installs the first two.
+3. **Release.** Run it in the background, since the builds are slow:
 
-1. Working directory must be on `main` branch.
-2. Working tree must be clean (no uncommitted or untracked changes).
-3. Local `main` must be up to date with `origin/main`.
-4. Release tools installed (`make deps` if `github-release` or `gox` are missing).
-5. GitHub credentials available for `github-release` (e.g., `GITHUB_TOKEN` environment variable).
-
-## Quick Execution
-
-The release workflow is automated via [`scripts/bump-release.sh`](../../scripts/bump-release.sh) and the `make bump-release` target:
-
-```bash
-# Default: bump patch version (e.g. v0.0.13 -> v0.0.14)
-make bump-release
-
-# Specify bump level or explicit version:
-make bump-release BUMP=minor
-make bump-release BUMP=major
-make bump-release BUMP=v0.1.0
-
-# Dry-run verification (verifies tests and prints planned actions without pushing or releasing):
-make bump-release DRY_RUN=1
-```
-
-## Step-by-Step Procedure
-
-If executing manually or troubleshooting, follow these steps in order:
-
-1. **Verify branch and working tree**:
    ```bash
-   git checkout main
-   git pull origin main
-   git status --porcelain
+   make bump-release              # patch
+   make bump-release BUMP=minor   # or major, or v1.2.3
+   make bump-release DRY_RUN=1    # checks and tests only, on any branch
    ```
-   *Completion criterion*: Output of `git status --porcelain` is empty, and branch is `main`.
 
-2. **Determine target version**:
-   - Inspect `VERSION` in [`Makefile`](../../Makefile) (e.g. `VERSION := v0.0.13`).
-   - Increment the patch segment by default (or minor/major as requested).
+   Done when it prints `Released <version>`. The script refuses a dirty tree, any branch but the default one, and failing tests; report the refusal and let the user decide.
+4. **Verify.** Two workflows start; watch their runs for the new tag at the same time. Done when all of these hold, or you have reported what failed:
+   - `Docker` succeeded (the tag starts it; it publishes the image to `ghcr.io`).
+   - `Deploy` succeeded, and its log ends with `deployed <version>` (it installs the release on the VPS, see `docs/deploy-vps.md`).
+   - `gh release view <version>` lists the archives.
 
-3. **Update Makefile**:
-   - Edit `VERSION := <new-version>` in `Makefile`.
-
-4. **Verify tests**:
-   ```bash
-   go test ./...
-   ```
-   *Completion criterion*: All tests pass. If any test fails, revert `Makefile` and abort.
-
-5. **Commit and push directly to main**:
-   ```bash
-   git add Makefile
-   git commit -m "chore: bump version to <new-version>"
-   git push origin main
-   ```
-   *Completion criterion*: Commit is pushed to `origin/main`. Note: `AGENTS.md` explicitly permits direct commits to `main` for release version bumps.
-
-6. **Execute release**:
-   ```bash
-   make release
-   ```
-   *Completion criterion*: `make release` builds cross-platform binaries, generates checksums, publishes the GitHub Release with notes via `github-release`, and pulls the created release tag.
-
-7. **Verify deployment**:
-   - Check GitHub release: `gh release view <new-version>`
-   - The release event triggers GitHub Actions (`docker.yml` and `deploy.yml`) to build Docker images and deploy to VPS.
+**If `make release` fails**, the version commit is already pushed. Fix the cause and run `make release` alone; `make bump-release` again would skip a version.
