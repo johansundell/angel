@@ -87,10 +87,12 @@ release: dist
 	comparison="$$latest_tag..HEAD"; \
 	if [ -z "$$latest_tag" ]; then comparison=""; fi; \
 	changelog=$$(git log $$comparison --oneline --no-merges); \
-	github-release $(GHACCOUNT)/$(NAME) $(VERSION) "$$(git rev-parse --abbrev-ref HEAD)" "**Changelog**<br/>$$changelog" 'dist/*'; \
+	github-release $(GHACCOUNT)/$(NAME) $(VERSION) "$$(git rev-parse --abbrev-ref HEAD)" "**Changelog**<br/>$$changelog" 'dist/*' && \
 	git pull
-# Bumps version, runs tests, commits and pushes to main, and runs make release.
-# Usage: make bump-release [BUMP=patch|minor|major|vX.Y.Z] [DRY_RUN=1]
+
+# Bumps VERSION, runs the tests, commits and pushes to the default branch, and
+# runs make release. Usage:
+# make bump-release [BUMP=patch|minor|major|vX.Y.Z] [DRY_RUN=1]
 bump-release:
 	@DRY_RUN=$(DRY_RUN) ./scripts/bump-release.sh $(BUMP)
 
